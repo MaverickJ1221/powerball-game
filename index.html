@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerBall - Basketball Powerup Arena</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- Main Menu -->
+    <div id="main-menu">
+        <div id="menu-title">POWERBALL</div>
+        <div id="menu-subtitle">Basketball Powerup Arena</div>
+        <div id="menu-buttons">
+            <div id="difficulty-select">
+                <button class="diff-btn" data-diff="ROOKIE">ROOKIE</button>
+                <button class="diff-btn selected" data-diff="PRO">PRO</button>
+                <button class="diff-btn" data-diff="LEGEND">LEGEND</button>
+            </div>
+            <button id="btn-play" class="menu-btn">PLAY</button>
+            <button id="btn-multi" class="menu-btn">MULTIPLAYER</button>
+            <button id="btn-howto" class="menu-btn secondary">HOW TO PLAY</button>
+        </div>
+        <div id="how-to-play" style="display:none">
+            <p><b>WASD</b> - Move &nbsp; <b>Shift</b> - Sprint</p>
+            <p><b>Hold Space</b> - Charge & Shoot (auto-aims at hoop!)</p>
+            <p><b>Click</b> - Jump &nbsp; <b>E</b> - Steal &nbsp; <b>Q</b> - Powerup</p>
+            <p>After a steal or rebound, take the ball behind the amber line before shooting!</p>
+            <p>Collect glowing orbs for powerups. Score more than the AI to win!</p>
+            <button id="btn-back" class="menu-btn secondary small">BACK</button>
+        </div>
+    </div>
+
+    <!-- Multiplayer Lobby -->
+    <div id="mp-lobby" style="display:none">
+        <div id="mp-lobby-title">MULTIPLAYER</div>
+        <div id="mp-lobby-content">
+            <button id="btn-create" class="menu-btn">CREATE GAME</button>
+            <div id="mp-join-row">
+                <input id="mp-code-input" type="text" maxlength="4" placeholder="CODE"
+                       autocomplete="off" spellcheck="false">
+                <button id="btn-join" class="menu-btn">JOIN</button>
+            </div>
+            <button id="btn-mp-back" class="menu-btn secondary small">BACK</button>
+        </div>
+        <div id="mp-waiting" style="display:none">
+            <div id="mp-status">Creating room...</div>
+            <div id="mp-room-code"></div>
+            <div id="mp-status-sub">Share this code with your opponent</div>
+            <button id="btn-mp-cancel" class="menu-btn secondary small">CANCEL</button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" style="display:none">
+        <div id="game-over-title"></div>
+        <div id="final-score"></div>
+        <div id="game-stats"></div>
+        <div id="game-over-buttons">
+            <button id="btn-rematch" class="menu-btn">REMATCH</button>
+            <button id="btn-menu" class="menu-btn secondary">MAIN MENU</button>
+        </div>
+    </div>
+
+    <div id="hud" style="display:none">
+        <div id="score-display">
+            <span class="score-side"><span id="p1-label" class="score-label">YOU</span><span id="player-score">0</span></span>
+            <span id="score-separator">-</span>
+            <span class="score-side"><span id="p2-label" class="score-label">CPU</span><span id="ai-score">0</span></span>
+        </div>
+        <div id="mp-connection-status" style="display:none"></div>
+        <div id="timer">3:00</div>
+        <div id="powerup-slot"></div>
+        <div id="shot-meter-container">
+            <div id="shot-meter-fill"></div>
+            <div id="shot-meter-sweet"></div>
+        </div>
+    </div>
+
+    <div id="message-display"></div>
+
+    <div id="controls-help" style="display:none">
+        WASD: Move &nbsp;|&nbsp; Shift: Sprint &nbsp;|&nbsp; Hold Space: Shoot &nbsp;|&nbsp; Click: Jump &nbsp;|&nbsp; E: Steal &nbsp;|&nbsp; Q: Powerup
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="js/court.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/ball.js"></script>
+    <script src="js/ai.js"></script>
+    <script src="js/powerups.js"></script>
+    <script src="js/hud.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/crowds.js"></script>
+    <script src="js/arena.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/net.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

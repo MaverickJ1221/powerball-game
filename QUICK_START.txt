@@ -1,0 +1,91 @@
+═══════════════════════════════════════════════════════════════════════════
+                    POWERBALL GITHUB DEPLOYMENT - QUICK START
+═══════════════════════════════════════════════════════════════════════════
+
+BEFORE YOU START:
+✓ Create GitHub account at github.com
+✓ Install Git from git-scm.com
+✓ Create new repository at github.com/new (name it: powerball-game)
+
+═══════════════════════════════════════════════════════════════════════════
+                              WINDOWS USERS
+═══════════════════════════════════════════════════════════════════════════
+
+STEP 1: Open PowerShell in PowerBall directory
+   - Hold Shift + Right-click in the powerball folder
+   - Select "Open PowerShell window here"
+
+STEP 2: Run deployment script
+   .\deploy-github.ps1
+
+STEP 3: Answer the prompts
+   - GitHub username: (from your GitHub profile URL)
+   - Your name: (for git commits)
+   - Your email: (for git commits)
+
+STEP 4: Enable GitHub Pages (one-time setup)
+   - Go to: github.com/YOUR_USERNAME/powerball-game/settings/pages
+   - Source: "Deploy from a branch"
+   - Branch: "main"
+   - Folder: "/ (root)"
+   - Save
+
+STEP 5: Wait 1-2 minutes, then visit:
+   https://YOUR_USERNAME.github.io/powerball-game/
+
+═══════════════════════════════════════════════════════════════════════════
+                           LINUX/MAC USERS
+═══════════════════════════════════════════════════════════════════════════
+
+STEP 1: Open Terminal and navigate to powerball directory
+   cd path/to/powerball
+
+STEP 2: Make script executable (first time only)
+   chmod +x deploy-github.sh
+
+STEP 3: Run deployment script
+   ./deploy-github.sh
+
+STEP 4: Answer the prompts
+   - GitHub username: (from your GitHub profile URL)
+   - Your name: (for git commits)
+   - Your email: (for git commits)
+
+STEP 5: Enable GitHub Pages (one-time setup)
+   - Go to: github.com/YOUR_USERNAME/powerball-game/settings/pages
+   - Source: "Deploy from a branch"
+   - Branch: "main"
+   - Folder: "/ (root)"
+   - Save
+
+STEP 6: Wait 1-2 minutes, then visit:
+   https://YOUR_USERNAME.github.io/powerball-game/
+
+═══════════════════════════════════════════════════════════════════════════
+                         MAKING FUTURE UPDATES
+═══════════════════════════════════════════════════════════════════════════
+
+After any changes to the game, run from the powerball directory:
+
+   git add .
+   git commit -m "Describe your changes"
+   git push
+
+That's it! Your changes appear on the live site within seconds.
+
+═══════════════════════════════════════════════════════════════════════════
+                            WHAT GETS UPLOADED
+═══════════════════════════════════════════════════════════════════════════
+
+The script automatically uploads:
+   ✓ index.html (game page)
+   ✓ css/ (all stylesheets)
+   ✓ js/ (all game code)
+   ✓ assets/ (images, sounds)
+   ✓ README.md and documentation
+
+Nothing extra is needed - it's all automated!
+
+═══════════════════════════════════════════════════════════════════════════
+
+Questions? See DEPLOYMENT.md for detailed troubleshooting.
