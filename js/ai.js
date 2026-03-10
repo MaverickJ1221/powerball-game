@@ -36,6 +36,17 @@ class AI {
         this.stateTimer = 0;
         this.stealCooldown = 0;
 
+        // Shove system
+        this.shoveCooldown = 0;
+        this.shoveCount = 0;
+        this._knockedDown = false;
+        this._knockdownTimer = 0;
+        this._shoving = false;
+        this._shoveAnimTimer = 0;
+        this._knockbackDir = new THREE.Vector3();
+        this._knockbackTimer = 0;
+        this._knockbackSpeed = 0;
+
         // Shot settings
         this.shotDelay = 1.0 + this.diff.reaction;
 
@@ -144,6 +155,37 @@ class AI {
         this.stateTimer += dt;
         this.position.copy(this.mesh.position);
 
+        // ── Shove cooldown & animation ticks ──
+        this.shoveCooldown = Math.max(0, this.shoveCooldown - dt);
+        if (this._shoveAnimTimer > 0) {
+            this._shoveAnimTimer -= dt;
+            if (this._shoveAnimTimer <= 0) this._shoving = false;
+        }
+
+        // ── Knockback slide ──
+        if (this._knockbackTimer > 0) {
+            this._knockbackTimer -= dt;
+            const slideSpeed = this._knockbackSpeed * (this._knockbackTimer / 0.25);
+            this.mesh.position.x += this._knockbackDir.x * slideSpeed * dt;
+            this.mesh.position.z += this._knockbackDir.z * slideSpeed * dt;
+        }
+
+        // ── Knockdown: freeze AI, animate falling sideways ──
+        if (this._knockedDown) {
+            this._knockdownTimer -= dt;
+            const progress = Math.min(1, (1.0 - this._knockdownTimer) * 3);
+            this.mesh.rotation.z = (Math.PI / 2) * progress;
+            this.mesh.position.y = Math.max(-0.1, this.mesh.position.y - 8 * dt);
+            if (this._knockdownTimer <= 0) {
+                this._knockedDown = false;
+                this.shoveCount = 0;
+                this.mesh.rotation.z = 0;
+                this.mesh.position.y = 0;
+            }
+            this.position.copy(this.mesh.position);
+            return;
+        }
+
         if (this._frozen) return;
 
         this.reactionTimer -= dt;
@@ -170,7 +212,15 @@ class AI {
     /* ── Arm animation ── */
     updateArms(dt) {
         if (!this.leftArm || !this.rightArm) return;
-        if (this.isMoving) {
+        if (this._shoving) {
+            // Both arms thrust forward — peaks at mid-animation
+            const progress = 1.0 - (this._shoveAnimTimer / 0.35);
+            const thrust = -1.4 * Math.sin(progress * Math.PI);
+            this.leftArm.rotation.x  = thrust;
+            this.rightArm.rotation.x = thrust;
+            this.leftArm.rotation.z  = -0.3 * (1 - progress);
+            this.rightArm.rotation.z =  0.3 * (1 - progress);
+        } else if (this.isMoving) {
             const swing = Math.sin(Date.now() * 0.008) * 0.5;
             this.leftArm.rotation.x = -swing;
             this.rightArm.rotation.x = swing;
@@ -246,9 +296,9 @@ class AI {
 
         this.moveToward(tx, targetZ, dt);
 
-        // Try to steal if player is close and has ball
+        // Try to shove if player is close and has ball
         if (ball.state === BallState.HELD && ball.holder === player) {
-            this.trySteal(ball, player);
+            this.tryShove(ball, player);
         }
     }
 
@@ -345,25 +395,59 @@ class AI {
         this.shotTimer = 0;
     }
 
-    /* ── Steal attempt ── */
-    trySteal(ball, player) {
-        if (this.stealCooldown > 0) return;
-        if (player._shielded) return;
+    /* ── Shove attempt (replaces steal) ── */
+    tryShove(ball, player) {
+        if (this.shoveCooldown > 0) return;
+        if (player._shielded || player._knockedDown) return;
         const dist = this.mesh.position.distanceTo(player.position);
         if (dist > 2.0) return;
 
-        this.stealCooldown = 1.5;
-        if (Math.random() < this.diff.stealChance) {
-            ball.state = BallState.FREE;
-            ball.holder = null;
+        this.shoveCooldown = 1.0;
+        this.startShoveAnimation();
+
+        if (player.hasBall) {
             player.hasBall = false;
+            ball.holder = null;
+            ball.state = BallState.FREE;
+            ball.mesh.position.set(
+                player.position.x + (Math.random() - 0.5) * 0.4,
+                ball.radius,
+                player.position.z + (Math.random() - 0.5) * 0.4
+            );
             ball.velocity.set(
-                (Math.random() - 0.5) * 4,
-                2,
-                (Math.random() - 0.5) * 4
+                (Math.random() - 0.5) * 1.5,
+                1.0,
+                (Math.random() - 0.5) * 1.5
             );
             ball.state = BallState.AIRBORNE;
             ball.pickupCooldown = 0.5;
+        }
+
+        player.receiveShove(this.mesh.position);
+        return true;
+    }
+
+    /* ── Trigger shove arm animation ── */
+    startShoveAnimation() {
+        this._shoving = true;
+        this._shoveAnimTimer = 0.35;
+    }
+
+    /* ── Called when this AI is shoved by the player ── */
+    receiveShove(shoverPosition) {
+        if (this._knockedDown) return;
+        this.shoveCount++;
+        const dir = new THREE.Vector3()
+            .subVectors(this.mesh.position, shoverPosition)
+            .setY(0).normalize();
+        if (dir.lengthSq() < 0.001) dir.set(1, 0, 0);
+        this._knockbackDir.copy(dir);
+        this._knockbackTimer = 0.25;
+        this._knockbackSpeed = 6.0;
+        if (this.shoveCount >= 3) {
+            this._knockedDown = true;
+            this._knockdownTimer = 1.0;
+            this.shoveCount = 0;
         }
     }
 
@@ -401,5 +485,14 @@ class AI {
         this.state = AIState.DEFEND;
         this.shotTimer = 0;
         this.mustTakeBack = false;
+        this.shoveCooldown = 0;
+        this.shoveCount = 0;
+        this._knockedDown = false;
+        this._knockdownTimer = 0;
+        this._shoving = false;
+        this._shoveAnimTimer = 0;
+        this._knockbackTimer = 0;
+        this.mesh.rotation.z = 0;
+        this.mesh.position.y = 0;
     }
 }

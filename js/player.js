@@ -15,6 +15,17 @@ class Player {
         this.isJumping = false;
         this._justLanded = false;
 
+        // Shove system
+        this.shoveCooldown = 0;
+        this.shoveCount = 0;
+        this._knockedDown = false;
+        this._knockdownTimer = 0;
+        this._shoving = false;
+        this._shoveAnimTimer = 0;
+        this._knockbackDir = new THREE.Vector3();
+        this._knockbackTimer = 0;
+        this._knockbackSpeed = 0;
+
         this.mesh = this.createMesh(color || 0x2288ff);
         this.mesh.position.set(startX || -5, 0, 0);
         this.scene.add(this.mesh);
@@ -126,6 +137,36 @@ class Player {
     }
 
     update(input, dt, court) {
+        // ── Cooldown ticks ──
+        this.shoveCooldown = Math.max(0, this.shoveCooldown - dt);
+        if (this._shoveAnimTimer > 0) {
+            this._shoveAnimTimer -= dt;
+            if (this._shoveAnimTimer <= 0) this._shoving = false;
+        }
+
+        // ── Knockdown: freeze player, animate falling sideways ──
+        if (this._knockedDown) {
+            this._knockdownTimer -= dt;
+            const progress = Math.min(1, (1.0 - this._knockdownTimer) * 3);
+            this.mesh.rotation.z = (Math.PI / 2) * progress;
+            this.mesh.position.y = Math.max(-0.1, this.mesh.position.y - 8 * dt);
+            if (this._knockdownTimer <= 0) {
+                this._knockedDown = false;
+                this.shoveCount = 0;
+                this.mesh.rotation.z = 0;
+                this.mesh.position.y = 0;
+            }
+            return;
+        }
+
+        // ── Knockback slide ──
+        if (this._knockbackTimer > 0) {
+            this._knockbackTimer -= dt;
+            const slideSpeed = this._knockbackSpeed * (this._knockbackTimer / 0.25);
+            this.mesh.position.x += this._knockbackDir.x * slideSpeed * dt;
+            this.mesh.position.z += this._knockbackDir.z * slideSpeed * dt;
+        }
+
         // Movement direction from keys
         let dx = 0, dz = 0;
         if (input.keys['KeyW'] || input.keys['ArrowUp'])    dx += 1;
@@ -199,7 +240,15 @@ class Player {
 
         // ── Arm animation ──
         if (this.leftArm && this.rightArm) {
-            if (this.isJumping) {
+            if (this._shoving) {
+                // Both arms thrust forward — peaks at mid-animation
+                const progress = 1.0 - (this._shoveAnimTimer / 0.35);
+                const thrust = -1.4 * Math.sin(progress * Math.PI);
+                this.leftArm.rotation.x  = thrust;
+                this.rightArm.rotation.x = thrust;
+                this.leftArm.rotation.z  = -0.3 * (1 - progress);
+                this.rightArm.rotation.z =  0.3 * (1 - progress);
+            } else if (this.isJumping) {
                 // Arms raise during jump
                 this.leftArm.rotation.x = -0.8;
                 this.rightArm.rotation.x = -0.8;
@@ -228,5 +277,36 @@ class Player {
         dir.y = 0;
         dir.normalize();
         return dir;
+    }
+
+    /* ── Trigger shove arm animation ── */
+    startShoveAnimation() {
+        this._shoving = true;
+        this._shoveAnimTimer = 0.35;
+    }
+
+    /* ── Called when this player is shoved by someone else ── */
+    receiveShove(shoverPosition) {
+        if (this._knockedDown) return;  // can't shove a downed player
+        if (this.isJumping) {
+            this.jumpVelocity = -4;     // cancel jump, fall down
+            this.isJumping = false;
+        }
+        this.shoveCount++;
+
+        // Push target away from shover (XZ plane only)
+        const dir = new THREE.Vector3()
+            .subVectors(this.mesh.position, shoverPosition)
+            .setY(0).normalize();
+        if (dir.lengthSq() < 0.001) dir.set(1, 0, 0);  // fallback direction
+        this._knockbackDir.copy(dir);
+        this._knockbackTimer = 0.25;
+        this._knockbackSpeed = 6.0;
+
+        if (this.shoveCount >= 3) {
+            this._knockedDown = true;
+            this._knockdownTimer = 1.0;
+            this.shoveCount = 0;
+        }
     }
 }

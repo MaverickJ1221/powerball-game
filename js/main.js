@@ -217,6 +217,10 @@ function startGame() {
     player._shielded = false;
     player._slowMo = false;
     player._superJump = false;
+    player.shoveCooldown = 0;  player.shoveCount = 0;
+    player._knockedDown = false;  player._shoving = false;
+    player._shoveAnimTimer = 0;  player._knockbackTimer = 0;
+    player.mesh.rotation.z = 0;
 
     ball.reset();
 
@@ -460,6 +464,39 @@ function animate() {
     renderer.render(scene, camera);
 }
 
+/* ─────────────────────── SHOVE HELPER ─── */
+// Called by both singlePlayerUpdate and hostMultiplayerUpdate
+function executeShove(shover, target) {
+    shover.shoveCooldown = 1.0;
+    shover.startShoveAnimation();
+    const hadBall = target.hasBall;
+    if (hadBall) {
+        target.hasBall = false;
+        ball.holder = null;
+        ball.state = BallState.FREE;
+        ball.mesh.position.set(
+            target.position.x + (Math.random() - 0.5) * 0.4,
+            ball.radius,
+            target.position.z + (Math.random() - 0.5) * 0.4
+        );
+        ball.velocity.set((Math.random() - 0.5) * 1.5, 1.0, (Math.random() - 0.5) * 1.5);
+        ball.state = BallState.AIRBORNE;
+        ball.pickupCooldown = 0.5;
+    }
+    target.receiveShove(shover.position);
+    effects.shoveEffect(target.position);
+    effects.shake(0.2, 0.15);
+    sound.steal();  // reuse steal sound until dedicated shove sound is added
+    const knockdown = target._knockedDown;
+    if (knockdown) {
+        hud.showMessage('KNOCKDOWN!', 1100);
+        effects.knockdownEffect(target.position);
+    } else {
+        hud.showMessage('SHOVE!', 600);
+    }
+    return { hadBall, knockdown };
+}
+
 /* ─────────────────────── SINGLE-PLAYER UPDATE ─── */
 function singlePlayerUpdate(dt) {
     player.update(input, dt, court);
@@ -472,22 +509,13 @@ function singlePlayerUpdate(dt) {
         powerups.activatePlayer(player, ai, ball);
     }
 
-    if (input.keys['KeyE'] && ai.hasBall && !player.hasBall && !ai._shielded) {
+    // ── Shove (KeyE): player shoves AI ──
+    if (input.keys['KeyE'] && player.shoveCooldown <= 0 && !player._knockedDown) {
         const dist = player.position.distanceTo(ai.position);
-        if (dist < 2.0) {
+        if (dist < 2.0 && !ai._shielded && !ai._knockedDown && ai.hasBall) {
             input.keys['KeyE'] = false;
-            if (Math.random() < 0.4) {
-                ai.hasBall = false;
-                ball.state = BallState.FREE;
-                ball.holder = null;
-                ball.velocity.set((Math.random()-0.5)*5, 3, (Math.random()-0.5)*5);
-                ball.state = BallState.AIRBORNE;
-                ball.pickupCooldown = 0.6;
-                hud.showMessage('STOLEN!', 800);
-                effects.stealEffect(ai.position);
-                sound.steal();
-                takeBack.playerTakenBack = false;
-            }
+            const result = executeShove(player, ai);
+            if (result.hadBall) takeBack.playerTakenBack = false;
         }
     }
 
@@ -712,6 +740,10 @@ function startMultiplayerGame() {
     player._shielded = false;
     player._slowMo = false;
     player._superJump = false;
+    player.shoveCooldown = 0;  player.shoveCount = 0;
+    player._knockedDown = false;  player._shoving = false;
+    player._shoveAnimTimer = 0;  player._knockbackTimer = 0;
+    player.mesh.rotation.z = 0;
 
     ball.reset();
 
@@ -829,45 +861,25 @@ function hostMultiplayerUpdate(dt) {
         powerups.activateAI(player, ai, ball);
     }
 
-    // 9. Player steal
-    if (input.keys['KeyE'] && ai.hasBall && !player.hasBall && !ai._shielded) {
+    // 9. Player shove (KeyE)
+    if (input.keys['KeyE'] && player.shoveCooldown <= 0 && !player._knockedDown) {
         const dist = player.position.distanceTo(ai.position);
-        if (dist < 2.0) {
+        if (dist < 2.0 && !ai._shielded && !ai._knockedDown && ai.hasBall) {
             input.keys['KeyE'] = false;
-            if (Math.random() < 0.4) {
-                ai.hasBall = false;
-                ball.state = BallState.FREE;
-                ball.holder = null;
-                ball.velocity.set((Math.random()-0.5)*5, 3, (Math.random()-0.5)*5);
-                ball.state = BallState.AIRBORNE;
-                ball.pickupCooldown = 0.6;
-                hud.showMessage('STOLEN!', 800);
-                effects.stealEffect(ai.position);
-                sound.steal();
-                takeBack.playerTakenBack = false;
-                pendingEvents.push({ type: 'steal', by: 'player' });
-            }
+            const result = executeShove(player, ai);
+            if (result.hadBall) takeBack.playerTakenBack = false;
+            pendingEvents.push({ type: 'shove', by: 'player', knockdown: result.knockdown });
         }
     }
 
-    // 10. Guest steal
-    if (guestInput.keys['KeyE'] && player.hasBall && !ai.hasBall && !player._shielded) {
+    // 10. Guest shove (KeyE from network)
+    if (guestInput.keys['KeyE'] && ai.shoveCooldown <= 0 && !ai._knockedDown) {
         const dist = ai.position.distanceTo(player.position);
-        if (dist < 2.0) {
+        if (dist < 2.0 && !player._shielded && !player._knockedDown && player.hasBall) {
             guestInput.keys['KeyE'] = false;
-            if (Math.random() < 0.4) {
-                player.hasBall = false;
-                ball.state = BallState.FREE;
-                ball.holder = null;
-                ball.velocity.set((Math.random()-0.5)*5, 3, (Math.random()-0.5)*5);
-                ball.state = BallState.AIRBORNE;
-                ball.pickupCooldown = 0.6;
-                hud.showMessage('P2 STEALS!', 800);
-                effects.stealEffect(player.position);
-                sound.steal();
-                takeBack.aiTakenBack = false;
-                pendingEvents.push({ type: 'steal', by: 'ai' });
-            }
+            const result = executeShove(ai, player);
+            if (result.hadBall) takeBack.aiTakenBack = false;
+            pendingEvents.push({ type: 'shove', by: 'ai', knockdown: result.knockdown });
         }
     }
 
@@ -1272,13 +1284,14 @@ function applyInterpolatedState(dt) {
                     sound.swish();
                     break;
                 }
-                case 'steal':
-                    if (ev.by === 'ai') {
-                        hud.showMessage('STOLEN!', 800);
-                        effects.stealEffect(player.position);
+                case 'shove':
+                    effects.shoveEffect(ev.by === 'player' ? ai.position : player.position);
+                    effects.shake(0.2, 0.15);
+                    if (ev.knockdown) {
+                        hud.showMessage(ev.by === 'player' ? 'KNOCKDOWN!' : 'P2 KNOCKDOWN!', 1100);
+                        effects.knockdownEffect(ev.by === 'player' ? ai.position : player.position);
                     } else {
-                        hud.showMessage('P2 STEALS!', 800);
-                        effects.stealEffect(ai.position);
+                        hud.showMessage(ev.by === 'player' ? 'SHOVE!' : 'P2 SHOVES!', 600);
                     }
                     sound.steal();
                     break;

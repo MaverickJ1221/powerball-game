@@ -154,11 +154,31 @@ class Effects {
         this.screenFlash(color);
     }
 
-    /* ── Steal Effect ── */
+    /* ── Steal Effect (legacy, kept for compatibility) ── */
     stealEffect(position) {
         this.spawnBurst(position, 12, 0xff8800, {
             speed: 3, spread: 0.6, size: 0.12, lifetime: 0.6, gravity: -5
         });
+    }
+
+    /* ── Shove Effect: yellow-white burst + ring at chest height ── */
+    shoveEffect(position) {
+        this.spawnBurst(position, 16, 0xffee44, {
+            speed: 5, spread: 0.8, size: 0.13, lifetime: 0.45, gravity: -4
+        });
+        this.spawnRing({ x: position.x, y: 1.0, z: position.z }, 0xffffff, 0.3);
+    }
+
+    /* ── Knockdown Effect: large red burst + ring at floor + screen flash ── */
+    knockdownEffect(position) {
+        this.spawnBurst(
+            { x: position.x, y: 0.1, z: position.z },
+            24, 0xff4400,
+            { speed: 4, spread: 1.3, size: 0.15, lifetime: 0.9, gravity: -2 }
+        );
+        this.spawnRing({ x: position.x, y: 0.05, z: position.z }, 0xff6600, 0.8);
+        this.shake(0.35, 0.3);
+        this.screenFlash(0xff2200);
     }
 
     /* ── Freeze Effect ── */
