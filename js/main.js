@@ -239,6 +239,7 @@ function startGame() {
     powerups.playerActive = null;
     powerups.aiActive = null;
     powerups.spawnTimer = 5;
+    powerups.guestMode = false;
     powerups.updateSlotUI();
 
     hud.updateScore(0, 0);
@@ -765,6 +766,7 @@ function startMultiplayerGame() {
     powerups.playerActive = null;
     powerups.aiActive = null;
     powerups.spawnTimer = 5;
+    powerups.guestMode = !isHost;
     powerups.updateSlotUI();
 
     hud.updateScore(0, 0);
@@ -1058,6 +1060,8 @@ function updateGuestHeldBall(dt) {
 function guestMultiplayerUpdate(dt) {
     applyInterpolatedState(dt);
 
+    powerups.update(dt, player, ai, ball, court);
+
     effects.update(dt, camera);
     crowds.update(dt);
     court.update(dt);
@@ -1306,8 +1310,9 @@ function applyInterpolatedState(dt) {
         });
     }
 
-    // Sync powerup slot for guest
+    // Sync powerup state for guest
     if (state.pw) {
+        // Sync guest's own powerup slot (host's p2Slot → guest's playerSlot)
         if (state.pw.p2Slot) {
             const type = ALL_POWERUPS.find(p => p.id === state.pw.p2Slot);
             if (type && (!powerups.playerSlot || powerups.playerSlot.type.id !== state.pw.p2Slot)) {
@@ -1317,6 +1322,26 @@ function applyInterpolatedState(dt) {
         } else if (powerups.playerSlot) {
             powerups.playerSlot = null;
             powerups.updateSlotUI();
+        }
+
+        // Reconcile orb meshes by uid so guest sees the same orbs as host
+        if (state.pw.orbs) {
+            const hostUids = new Set(state.pw.orbs.map(o => o.uid));
+            const guestUids = new Set(powerups.orbs.map(o => o.uid));
+
+            // Remove orbs that no longer exist on host (collected or expired)
+            for (let i = powerups.orbs.length - 1; i >= 0; i--) {
+                if (!hostUids.has(powerups.orbs[i].uid)) {
+                    powerups.removeOrb(i);
+                }
+            }
+
+            // Spawn orbs that exist on host but not yet on guest
+            for (const ho of state.pw.orbs) {
+                if (!guestUids.has(ho.uid)) {
+                    powerups.spawnOrbAt(ho.id, ho.x, ho.z, ho.uid, ho.phase);
+                }
+            }
         }
     }
 }
@@ -1352,7 +1377,12 @@ function buildHostPacket() {
             p1Slot: powerups.playerSlot ? powerups.playerSlot.type.id : null,
             p2Slot: powerups.aiSlot ? powerups.aiSlot.type.id : null,
             p1Active: powerups.playerActive ? powerups.playerActive.type.id : null,
-            p2Active: powerups.aiActive ? powerups.aiActive.type.id : null
+            p2Active: powerups.aiActive ? powerups.aiActive.type.id : null,
+            orbs: powerups.orbs.map(o => ({
+                uid: o.uid, id: o.type.id,
+                x: o.mesh.position.x, z: o.mesh.position.z,
+                phase: o.phase
+            }))
         },
         ev: pendingEvents.splice(0)
     };

@@ -30,15 +30,21 @@ class PowerupSystem {
         // Track active visual effect IDs for cleanup
         this._playerVisualId = null;
         this._aiVisualId = null;
+
+        // Multiplayer
+        this._uidCounter = 0;   // unique ID assigned to each spawned orb
+        this.guestMode = false; // when true: animate only, no spawn/collect
     }
 
     update(dt, player, ai, ball, court) {
-        // Spawn timer
-        this.spawnTimer -= dt;
-        if (this.spawnTimer <= 0 && this.orbs.length < this.maxOrbs) {
-            this.spawnOrb();
-            const [lo, hi] = this.spawnInterval;
-            this.spawnTimer = lo + Math.random() * (hi - lo);
+        // Spawn timer (host only — guest orbs are synced via network)
+        if (!this.guestMode) {
+            this.spawnTimer -= dt;
+            if (this.spawnTimer <= 0 && this.orbs.length < this.maxOrbs) {
+                this.spawnOrb();
+                const [lo, hi] = this.spawnInterval;
+                this.spawnTimer = lo + Math.random() * (hi - lo);
+            }
         }
 
         // Animate orbs
@@ -83,9 +89,11 @@ class PowerupSystem {
             }
         });
 
-        // Collection check
-        this.checkCollection(player, 'player');
-        this.checkCollection(ai, 'ai');
+        // Collection check (host only — guest is told by packet reconciliation)
+        if (!this.guestMode) {
+            this.checkCollection(player, 'player');
+            this.checkCollection(ai, 'ai');
+        }
 
         // Tick active effects
         this.tickActive(dt, player, ai, ball);
@@ -100,7 +108,18 @@ class PowerupSystem {
         const type = ALL_POWERUPS[Math.floor(Math.random() * ALL_POWERUPS.length)];
         const x = 2 + Math.random() * 14;
         const z = -7 + Math.random() * 14;
+        this._buildOrb(type, x, z, ++this._uidCounter, Math.random() * Math.PI * 2);
+    }
 
+    /* ── Guest-side: spawn an orb at exact coords from host packet ── */
+    spawnOrbAt(typeId, x, z, uid, phase) {
+        const type = ALL_POWERUPS.find(p => p.id === typeId);
+        if (!type) return;
+        this._buildOrb(type, x, z, uid, phase || 0);
+    }
+
+    /* ── Internal: build orb mesh and push to orbs array ── */
+    _buildOrb(type, x, z, uid, phase) {
         const group = new THREE.Group();
         group.position.set(x, 1.0, z);
 
@@ -170,8 +189,9 @@ class PowerupSystem {
             glow: ring,
             vortexParticles: vortexParticles,
             type: type,
-            phase: Math.random() * Math.PI * 2,
-            spawnAge: 0
+            phase: phase,
+            spawnAge: 0,
+            uid: uid
         });
     }
 
